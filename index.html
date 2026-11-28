@@ -14,8 +14,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#eef2ef;--card:#fff;--ink:#16222b;--sub:#5d6b73;--line:#d5ddd8;--green:#1f6f50;--on-green:#fff;--hl:#fff3b8;--star:#c48a00;--err:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#121a17;--card:#1b2622;--ink:#e8efeb;--sub:#9fb0a8;--line:#2f3e38;--green:#4cb98a;--on-green:#0b1712;--hl:#3d3a17;--star:#f0c040;--err:#f2867e}}
+:root{--bg:#eef2ef;--card:#fff;--ink:#16222b;--sub:#5d6b73;--line:#d5ddd8;--green:#1f6f50;--on-green:#fff;--hl:#fff3b8;--star:#c48a00;--err:#b3261e;--chg:#b25400;--chg-bg:#fff0dd;--late:#6a3fb5;--late-bg:#efe8fb;--new:#1f6f50;--new-bg:#e1f2e8;--del-bg:#fde8e6}
+@media (prefers-color-scheme:dark){:root{--bg:#121a17;--card:#1b2622;--ink:#e8efeb;--sub:#9fb0a8;--line:#2f3e38;--green:#4cb98a;--on-green:#0b1712;--hl:#3d3a17;--star:#f0c040;--err:#f2867e;--chg:#f0a656;--chg-bg:#3a2a16;--late:#b99af0;--late-bg:#2a2140;--new:#6fd2a3;--new-bg:#183126;--del-bg:#3a1c1a}}
 *,*:before,*:after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:17px;line-height:1.5}
@@ -90,6 +90,17 @@ td:last-child{font-weight:700}
 .bxr.box .step input{font-size:22px;color:var(--green)}
 .bxg .bxt{grid-column:1/-1}
 .bxt{font-size:15px;color:var(--sub);margin-top:2px}.bxt b{color:var(--ink);font-size:16px}.bxt:empty{display:none}
+.card.mchg{border:2px solid var(--chg)}.card.mlate{border:2px solid var(--late)}
+.mk{display:inline-flex;align-items:center;gap:6px;background:var(--chg-bg);color:var(--chg);font-weight:800;font-size:14px;border-radius:999px;padding:3px 10px}
+.mk::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.mk.lt{background:var(--late-bg);color:var(--late)}.mk.ok{background:none;color:var(--sub);font-weight:500;padding:3px 0}.mk.ok::before{display:none}
+.mtg{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.mtg.n{background:var(--new-bg);color:var(--new)}.mtg.c{background:var(--chg-bg);color:var(--chg)}.mtg.d{background:var(--del-bg);color:var(--err)}.mtg.l{background:var(--late-bg);color:var(--late)}
+table.mt td:last-child{white-space:nowrap;text-align:right}table.mt th:last-child{text-align:right}tr.mdel td{color:var(--sub)}tr.mdel .mn{text-decoration:line-through}
+.was{display:block;font-size:13px;font-weight:700;color:var(--chg)}.was.lt{color:var(--late)}
+.hist{border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}.hist summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--sub)}
+.hist ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:14px}.hist li{display:flex;gap:8px;flex-wrap:wrap}.hist time{font-weight:800;font-variant-numeric:tabular-nums}.hist li.lt time{color:var(--late)}
+.ackb{border:1.5px solid var(--chg)!important;color:var(--chg)!important;font-weight:800!important}
 .qb{font-weight:900}.qs{font-weight:400;color:var(--sub);font-size:14px}
 .tabs{padding:6px 0 12px}.tabs button{font-weight:700}
 .pill.gray{background:var(--line);color:var(--ink)}.pill.warn{background:#c0392b;color:#fff}
@@ -354,6 +365,12 @@ async function fetchAdmin(){
   var o=await sb.from("orders").select("id,branch_id,delivery_date,memo,order_lines(item_id,qty)").in("delivery_date",Object.keys(ds));
   if(o.error)throw o.error;
   A.orders={};o.data.forEach(function(x){var q={};x.order_lines.forEach(function(l){q[l.item_id]=num(l.qty)});A.orders[x.branch_id+"|"+x.delivery_date]={q:q,memo:x.memo}});
+  var HI={},AK={};
+  var hs=await sb.from("order_history").select("id,branch_id,at,kind,late,req_at,note,lines").eq("delivery_date",A.date).order("id").limit(1000);
+  if(!hs.error)hs.data.forEach(function(x){(HI[x.branch_id]=HI[x.branch_id]||[]).push(x)});
+  var ak=await sb.from("order_ack").select("branch_id,history_id").eq("delivery_date",A.date);
+  if(!ak.error)ak.data.forEach(function(x){AK[x.branch_id]=x.history_id});
+  A.hist=HI;A.ack=AK;
   var lg=await sb.from("activity_log").select("at,text").order("at",{ascending:false}).limit(15);
   A.log=lg.error?[]:lg.data;
 }
@@ -377,6 +394,32 @@ function cmp(r){
   var mv=r.kind==="납품일변경";
   return '<table><tr><th>품명</th><th>'+(mv?fmt(r.delivery_date)+' 기존':'기존')+'</th><th>'+(mv?fmt(r.to_date)+' 반영 후':'반영 후')+'</th></tr>'+sortedIds(all).map(function(k){var x=b[k]||0,y=a[k]||0;return '<tr><td>'+esc(nm(k))+'</td><td style="font-weight:400">'+(x?x+un(k):'-')+'</td><td>'+(y?y+un(k):'삭제')+'</td></tr>'}).join('')+'</table>';
 }
+function qlab(id,n){var it=S.byId[id];return it&&isBox(it)?boxLabel(it,n):n+un(id)}
+function marks(bid,cur){
+  var h=A.hist[bid]||[];if(!h.length)return null;
+  var ack=A.ack[bid]||0,bi=0,i,k,src={},m={pre:0,late:0,lastPre:null,lastLate:null,rows:[],h:h,upto:h[h.length-1].id};
+  for(i=0;i<h.length;i++)if(h[i].id<=ack)bi=i;
+  for(i=bi+1;i<h.length;i++){var p=h[i-1].lines||{},c=h[i].lines||{},ks={};for(k in p)ks[k]=1;for(k in c)ks[k]=1;
+    for(k in ks)if(num(p[k]||0)!==num(c[k]||0))src[k]=h[i].late?"late":"pre";
+    if(h[i].late){m.late++;m.lastLate=h[i]}else{m.pre++;m.lastPre=h[i]}}
+  var base=h[bi].lines||{},all={};for(k in base)all[k]=1;for(k in cur)all[k]=1;
+  sortedIds(all).forEach(function(k){var o=num(base[k]||0),n=num(cur[k]||0);
+    if(!m.pre&&!m.late||o===n){if(n)m.rows.push({k:k,n:n});return}
+    m.rows.push({k:k,n:n,o:o,t:o?(n?"c":"d"):"n",lt:src[k]==="late"})});
+  return m;
+}
+function markTbl(m){
+  return '<table class="mt"><tr><th>품명</th><th>수량</th></tr>'+m.rows.map(function(r){
+    var tg="",was="";
+    if(r.t){tg=r.lt?'<span class="mtg l">'+(r.t==="n"?"새로 추가 · ":r.t==="d"?"삭제됨 · ":"")+'23시 이후 승인</span>'
+      :'<span class="mtg '+r.t+'">'+(r.t==="n"?"새로 추가":r.t==="d"?"삭제됨":"수량 변경")+'</span>';
+      if(r.t==="c")was='<span class="was'+(r.lt?' lt':'')+'">'+esc(qlab(r.k,r.o))+' → '+esc(qlab(r.k,r.n))+'</span>'}
+    return '<tr'+(r.t==="d"?' class="mdel"':'')+'><td><span class="mn">'+esc(nm(r.k))+'</span>'+tg+'</td><td>'+(r.t==="d"?'<span class="qs">원래 '+esc(qlab(r.k,r.o))+'</span>':qtyCell(r.k,r.n))+was+'</td></tr>'}).join('')+'</table>';
+}
+function markHist(m,open){
+  return '<details class="hist"'+(open?' open':'')+'><summary>변경 이력 '+m.h.length+'건</summary><ol>'+m.h.map(function(e,i){
+    return '<li'+(e.late?' class="lt"':'')+'><time>'+esc(fmtAt(e.at))+'</time><span><b>'+esc(e.kind)+'</b>'+(e.note?' · '+esc(e.note):'')+(e.late?' · 사장님 승인'+(e.req_at?' ('+esc(fmtAt(e.req_at))+' 요청)':''):'')+(i===0?' · '+Object.keys(e.lines||{}).length+'개 품목':'')+'</span></li>'}).join('')+'</ol></details>';
+}
 function visBr(d){return A.branches.filter(function(b){return b.active!==false||A.orders[b.id+"|"+d]})}
 function renderAdmin(){
   showTop("사장님 관리",true);$("bar").style.display="none";
@@ -390,16 +433,28 @@ function renderAdmin(){
   h+='<h3>거래처별 주문 내역</h3><label>납품일<input type="date" id="ad" value="'+d+'"></label><p class="note">'+(locked(d)?'납품일 당일 · 거래처 변경 불가':closed(d)?'접수 마감됨 · 자정 전까지 승인 요청 가능':'접수 중 · 마감 '+dl(d))+'</p>';
   var ok=BR.filter(function(b){return A.orders[b.id+"|"+d]}).length;
   h+='<p class="note">접수 '+ok+'곳 · 미접수 '+(BR.length-ok)+'곳</p>';
+  var mc=0,ml=0;BR.forEach(function(b){var o=A.orders[b.id+"|"+d],m=marks(b.id,o?o.q:{});if(m&&m.pre)mc++;if(m&&m.late)ml++});
+  if(mc||ml)h+='<p class="note" style="color:var(--chg)">확인 안 한 변경: '+(mc?'마감 전 변경 '+mc+'곳':'')+(mc&&ml?' · ':'')+(ml?'<span style="color:var(--late)">23시 이후 승인 변경 '+ml+'곳</span>':'')+'</p>';
   h+='<p><button class="ghost" id="xb">엑셀로 내려받기</button></p>';
   h+=BR.slice().sort(function(a,b){return (A.orders[b.id+"|"+d]?1:0)-(A.orders[a.id+"|"+d]?1:0)||a.id-b.id}).map(function(b){
     var o=A.orders[b.id+"|"+d],n=o?Object.keys(o.q).length:0,pn=A.reqs.filter(function(r){return r.branch_id===b.id&&(r.delivery_date===d||r.to_date===d)}).length;
-    return '<div class="card"><div class="ch"><b>'+esc(b.name)+'</b><span>'+(n?n+'개 품목':'주문 없음')+'</span>'+(pn?'<span class="pill">승인 대기 '+pn+'</span>':'')+'</div>'+(n?tbl(o.q)+(o.memo?'<p>요청사항: '+esc(o.memo)+'</p>':''):'<div class="empty">이 날짜에 접수된 주문이 없습니다.</div>')+'</div>';
+    var m=marks(b.id,o?o.q:{}),on=m&&(m.pre||m.late),fl='';
+    if(on){if(m.pre)fl+='<span class="mk">마감 전 변경 '+m.pre+'회 · 마지막 '+esc(fmtAt(m.lastPre.at))+'</span>';
+      if(m.late)fl+='<span class="mk lt">23시 이후 승인 변경 '+m.late+'회 · '+esc(fmtAt(m.lastLate.at))+' 승인</span>'}
+    else if(m&&m.h.length>1)fl='<span class="mk ok">변경 확인함</span>';
+    return '<div class="card'+(on?(m.late?' mlate':' mchg'):'')+'"><div class="ch"><b>'+esc(b.name)+'</b><span>'+(n?n+'개 품목':'주문 없음')+'</span>'+(pn?'<span class="pill">승인 대기 '+pn+'</span>':'')+fl+'</div>'+
+      (on?markTbl(m)+(o&&o.memo?'<p>요청사항: '+esc(o.memo)+'</p>':''):n?tbl(o.q)+(o.memo?'<p>요청사항: '+esc(o.memo)+'</p>':''):'<div class="empty">이 날짜에 접수된 주문이 없습니다.</div>')+
+      (m&&m.h.length>1?markHist(m,on):'')+
+      (on?'<div class="acts sm"><button class="ackb" data-b="'+b.id+'" data-u="'+m.upto+'">확인함</button></div>':'')+'</div>';
   }).join('');
   h+='<h3>처리 이력</h3>'+(A.log.length?'<ul class="log">'+A.log.map(function(x){return '<li>'+esc(fmtAt(x.at))+' '+esc(x.text)+'</li>'}).join('')+'</ul>':'<div class="empty">아직 처리 내역이 없습니다.</div>');
   $("app").innerHTML=h;bindTabs();
   $("ad").onchange=function(e){A.date=e.target.value||tmr();loadAdmin()};
   $("xb").onclick=exportXlsx;
   document.querySelectorAll(".acts button[data-id]").forEach(function(b){b.onclick=function(){decide(+b.dataset.id,b.dataset.a==="1")}});
+  document.querySelectorAll(".ackb").forEach(function(b){b.onclick=async function(){if(A.busy)return;A.busy=true;b.disabled=true;
+    var r=await sb.rpc("admin_ack_changes",{p_branch:+b.dataset.b,p_date:A.date,p_upto:+b.dataset.u});A.busy=false;
+    if(r.error){b.disabled=false;return fail(r.error)}toast("확인했습니다");loadAdmin()}});
 }
 async function decide(id,okk){
   if(A.busy)return;
