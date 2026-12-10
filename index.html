@@ -465,17 +465,34 @@ async function decide(id,okk){
   if(r.error)fail(r.error);
   await loadAdmin();
 }
+/* 엑셀용 최종 주문: 확정 주문에 승인 대기 요청(추가·수정·취소·납품일변경)을 접수 순서대로 반영 */
+function finalOrder(bid,d){
+  var o=A.orders[bid+"|"+d],q={},pend={},k,had=!!o;
+  if(o)for(k in o.q)q[k]=o.q[k];
+  A.reqs.slice().sort(function(x,y){return x.created_at<y.created_at?-1:x.created_at>y.created_at?1:0}).forEach(function(r){
+    if(r.branch_id!==bid)return;
+    var mv=r.kind==="납품일변경",lines=r.lines||{};
+    if(mv&&r.delivery_date===d){for(k in q)pend[k]=1;q={};return}
+    if(mv?r.to_date!==d:r.delivery_date!==d)return;
+    had=true;
+    if(r.kind==="취소"){for(k in q)pend[k]=1;q={};return}
+    if(r.kind==="수정"){for(k in q)pend[k]=1;q={};for(k in lines){q[k]=num(lines[k]);pend[k]=1}return}
+    for(k in lines){q[k]=+((q[k]||0)+num(lines[k])).toFixed(1);pend[k]=1}
+  });
+  for(k in q)if(!(q[k]>0))delete q[k];
+  return had&&Object.keys(q).length?{q:q,pend:pend}:null;
+}
 function exportXlsx(){
   if(typeof XLSX==="undefined"){toast("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");return}
-  var rows=[["거래처","제품명","수량","단위","입수"]],first=true;
+  var rows=[["거래처","제품명","수량","단위","입수","비고"]],first=true;
   visBr(A.date).forEach(function(b){
-    var o=A.orders[b.id+"|"+A.date];if(!o)return;
+    var o=finalOrder(b.id,A.date);if(!o)return;
     if(!first){rows.push([],[])}
     first=false;
-    sortedIds(o.q).forEach(function(k){var it=S.byId[k];rows.push([b.name,it?it.name:("품목 "+k),o.q[k],it?it.unit:"",it&&it.pack_qty>1?it.pack_qty:""])});
+    sortedIds(o.q).forEach(function(k){var it=S.byId[k];rows.push([b.name,it?it.name:("품목 "+k),o.q[k],it?it.unit:"",it&&it.pack_qty>1?it.pack_qty:"",o.pend[k]?"승인대기 반영":""])});
   });
-  if(rows.length<2){toast("이 날짜에 내려받을 확정 주문이 없습니다.");return}
-  var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:32},{wch:46},{wch:8},{wch:8},{wch:6}];
+  if(rows.length<2){toast("이 날짜에 내려받을 주문이 없습니다.");return}
+  var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:32},{wch:46},{wch:8},{wch:8},{wch:6},{wch:14}];
   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"주문내역");
   XLSX.writeFile(wb,"주문내역_"+A.date+".xlsx");
 }
