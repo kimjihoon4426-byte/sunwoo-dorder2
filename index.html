@@ -7,8 +7,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="선우 식자재 주문">
-<title>선우식자재 주문서</title>
+<meta name="apple-mobile-web-app-title" content="국대푸드 주문">
+<title>국대푸드 주문서</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -179,7 +179,7 @@ function hit(name,q){q=q.replace(/\s/g,"");if(!q)return true;var n=name.replace(
 function showTop(name,isAdmin){$("top").style.display="";$("who").textContent=name;$("rf").style.display=isAdmin?"":"none"}
 function showLogin(msg,idv){
   $("top").style.display="none";$("bar").style.display="none";S.role=null;
-  $("app").innerHTML='<form class="login" id="lf"><h1>선우식자재 주문서 로그인</h1><div class="meta">지급받은 아이디와 비밀번호를 입력하세요. 사장님 계정은 이메일 주소 전체를 입력합니다. 한 번 로그인하면 이 기기에서는 유지됩니다.</div>'+
+  $("app").innerHTML='<form class="login" id="lf"><h1>국대푸드 주문서 로그인</h1><div class="meta">지급받은 아이디와 비밀번호를 입력하세요. 사장님 계정은 이메일 주소 전체를 입력합니다. 한 번 로그인하면 이 기기에서는 유지됩니다.</div>'+
    '<label>아이디<input type="text" id="lid" value="'+esc(idv||"")+'" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
    '<label>비밀번호<input type="password" id="lpw" autocomplete="current-password"></label>'+
    '<div class="err" id="lerr">'+esc(msg||"")+'</div><button class="go" id="lgo" type="submit" style="padding:14px">로그인</button></form>';
